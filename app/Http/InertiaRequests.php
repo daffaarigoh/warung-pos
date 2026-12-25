@@ -1,3 +1,7 @@
 <?php
+
 namespace App\Http;
-class InertiaRequests extends \Inertia\Middleware{}
+
+use Inertia\Middleware;
+
+class InertiaRequests extends Middleware {}

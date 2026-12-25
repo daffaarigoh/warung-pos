@@ -1,2 +1,3 @@
 <?php
-return ['timezone'=>'Asia/Jakarta'];
+
+return ['timezone' => 'Asia/Jakarta'];
