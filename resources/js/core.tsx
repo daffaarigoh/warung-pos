@@ -69,7 +69,7 @@ export async function api<T = unknown>(path: string, data?: object): Promise<T> 
       'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name=csrf-token]')!.content,
     },
     body: data ? JSON.stringify(data) : undefined,
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(path.startsWith('/api/reports') ? 60000 : 30000),
   })
   if (!res.ok) {
     const message = (await res.json().catch(() => ({}))).message
@@ -88,9 +88,11 @@ export async function api<T = unknown>(path: string, data?: object): Promise<T> 
   return res.json()
 }
 export const errorText = (e: unknown) =>
-  e instanceof Error && !(e instanceof TypeError)
-    ? e.message
-    : 'Koneksi terputus. Periksa jaringan.'
+  e instanceof DOMException && ['AbortError', 'TimeoutError'].includes(e.name)
+    ? 'Server belum merespons. Silakan coba lagi.'
+    : e instanceof Error && !(e instanceof TypeError)
+      ? e.message
+      : 'Koneksi terputus. Periksa jaringan.'
 export function Modal({
   title,
   close,
