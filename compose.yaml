@@ -1,0 +1,78 @@
+x-php: &php
+  image: warung-pos-php
+  build: .
+  volumes:
+    - .:/app
+    - vendor:/app/vendor
+    - storage:/app/storage
+    - composer:/root/.composer/cache
+services:
+  setup:
+    <<: *php
+    command: sh docker/setup.sh
+  mysql:
+    image: mysql:9.7
+    depends_on:
+      setup: {condition: service_completed_successfully}
+    volumes:
+      - data:/var/lib/mysql
+      - .:/project:ro
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/setup.sql:ro
+    entrypoint: ["/bin/bash","-ec"]
+    command:
+      - |
+        export MYSQL_DATABASE=warung MYSQL_USER=warung
+        export MYSQL_PASSWORD=$$(sed -n 's/^DB_PASSWORD=//p' /project/.env)
+        export MYSQL_RANDOM_ROOT_PASSWORD=yes
+        exec docker-entrypoint.sh mysqld
+    healthcheck:
+      test: ["CMD-SHELL","mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 3s
+      retries: 50
+      timeout: 5s
+  redis:
+    image: redis:8-alpine
+    volumes: [queue:/data]
+  assets:
+    image: node:24-bookworm-slim
+    working_dir: /app
+    volumes: &nodevol
+      - .:/app
+      - modules:/app/node_modules
+      - npm:/root/.npm
+    command: sh -ec 'npm ci --no-audit && npm run build'
+  app:
+    <<: *php
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_started}
+      assets: {condition: service_completed_successfully}
+    command: sh -ec 'php artisan migrate --force && php artisan db:seed --force && exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload'
+    ports: ["127.0.0.1:8080:8000"]
+    healthcheck:
+      test: ["CMD","php","-r","exit(@file_get_contents('http://localhost:8000/up') ? 0 : 1);"]
+      interval: 5s
+      timeout: 8s
+      retries: 50
+  horizon:
+    <<: *php
+    depends_on:
+      app: {condition: service_healthy}
+    command: php artisan horizon
+  browser:
+    profiles: [test]
+    image: mcr.microsoft.com/playwright:v1.56.1-noble
+    working_dir: /app
+    volumes: *nodevol
+    network_mode: service:app
+    depends_on:
+      app: {condition: service_healthy}
+    command: npm test
+volumes:
+  data:
+  vendor:
+  modules:
+  storage:
+  queue:
+  npm:
+  composer:

@@ -1,0 +1,12 @@
+.env
+/vendor
+/node_modules
+/bootstrap/cache/*
+/storage
+/public/build
+/test-results
+/playwright-report
+.phpunit.cache
+.phpunit.result.cache
+*.log
+*.tsbuildinfo
