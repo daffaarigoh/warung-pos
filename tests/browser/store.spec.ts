@@ -93,6 +93,13 @@ for (const role of ['Pemilik', 'Kepala cabang', 'Kasir']) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width,
         )
+        if (view === 'pos') {
+          expect(
+            await page
+              .locator('.chips button')
+              .evaluateAll((buttons) => buttons.every((b) => b.scrollWidth <= b.clientWidth + 1)),
+          ).toBeTruthy()
+        }
         if (view === views[0]) {
           await page.waitForTimeout(500)
           await page.screenshot({

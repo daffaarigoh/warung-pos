@@ -43,7 +43,7 @@ function Data<T>({ data, columns }: { data: T[]; columns: ColumnDef<T>[] }) {
   if (!data.length) return <Empty>Belum ada data yang sesuai</Empty>
   return (
     <div className="scroll">
-      <table>
+      <table className="records">
         <thead>
           {table.getHeaderGroups().map((g) => (
             <tr key={g.id}>
@@ -66,7 +66,9 @@ function Data<T>({ data, columns }: { data: T[]; columns: ColumnDef<T>[] }) {
           {table.getRowModel().rows.map((r) => (
             <tr key={r.id}>
               {r.getVisibleCells().map((c) => (
-                <td key={c.id}>{flexRender(c.column.columnDef.cell, c.getContext())}</td>
+                <td key={c.id} data-label={String(c.column.columnDef.header)}>
+                  {flexRender(c.column.columnDef.cell, c.getContext())}
+                </td>
               ))}
             </tr>
           ))}

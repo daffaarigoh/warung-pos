@@ -110,7 +110,10 @@ export default function Register(
       (p.name + ' ' + p.barcode).toLowerCase().includes(search.toLowerCase()),
   )
   const add = (p: Product, n = 1) =>
-    setCart((old) => ({ ...old, [p.id]: Math.max(0, Math.min(999, (old[p.id] || 0) + n)) }))
+    setCart((old) => ({
+      ...old,
+      [p.id]: Math.max(0, Math.min(999, p.stock, (old[p.id] || 0) + n)),
+    }))
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
@@ -177,7 +180,7 @@ export default function Register(
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 const p = catalog.products.find((p) => p.barcode === search) || list[0]
-                if (p) {
+                if (p && p.stock > 0) {
                   add(p)
                   setSearch('')
                 }
@@ -199,7 +202,12 @@ export default function Register(
         </div>
         <div className="products">
           {list.map((p) => (
-            <button key={p.id} className="product" onClick={() => add(p)} disabled={p.stock <= 0}>
+            <button
+              key={p.id}
+              className="product"
+              onClick={() => add(p)}
+              disabled={p.stock <= (cart[p.id] || 0)}
+            >
               <Pack p={p} />
               <b>{p.name}</b>
               <span className="muted">{p.stock > 0 ? 'Stok ' + p.stock : 'Habis'}</span>

@@ -1,7 +1,16 @@
-import { defineConfig } from "vite"
-import react from "@vitejs/plugin-react"
-import tailwind from "@tailwindcss/vite"
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwind from '@tailwindcss/vite'
 export default defineConfig({
- plugins:[react(),tailwind()],base:"/build/",publicDir:false,
- build:{manifest:"manifest.json",outDir:"public/build",rollupOptions:{input:"resources/js/app.tsx"}}
+  plugins: [react(), tailwind()],
+  base: '/build/',
+  publicDir: false,
+  build: {
+    manifest: 'manifest.json',
+    outDir: 'public/build',
+    rollupOptions: {
+      input: 'resources/js/app.tsx',
+      output: { manualChunks: { storage: ['dexie'], renderer: ['react', 'react-dom/client'] } },
+    },
+  },
 })

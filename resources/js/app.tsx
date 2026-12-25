@@ -64,6 +64,7 @@ function Login({ demo }: { demo: string | null }) {
     setBusy(true)
     try {
       await api('/login', { email, password })
+      if ('caches' in window) await caches.delete('warung-cashier')
       location.assign('/')
     } catch (e) {
       setError(errorText(e))
@@ -179,6 +180,8 @@ function Store({ user, branches }: Props) {
     [syncError, setSyncError] = useState(''),
     [sending, setSending] = useState(false)
   const key = user.id + ':' + branch
+  const currentBranch = useRef(branch)
+  currentBranch.current = branch
   const syncing = useRef(false)
   const timer = useRef(0)
   const notify = useCallback((msg: string) => {
@@ -203,7 +206,16 @@ function Store({ user, branches }: Props) {
     setError('')
     try {
       const data = await api<Catalog>('/api/catalog?branch_id=' + branch)
-      if (cashier) await db.catalog.put({ ...data, key })
+      if (currentBranch.current !== branch) return
+      if (cashier) {
+        const waiting = await db.outbox.where({ key }).toArray()
+        for (const sale of waiting)
+          for (const item of sale.items) {
+            const product = data.products.find((p) => p.id === item.product_id)
+            if (product) product.stock -= item.qty
+          }
+        await db.catalog.put({ ...data, key })
+      }
       setCatalog(data)
     } catch (e) {
       const cached = cashier ? await db.catalog.get(key) : null
@@ -306,7 +318,7 @@ function Store({ user, branches }: Props) {
           >
             <Icon />
             {label}
-            {id === 'stock' && catalog && (
+            {id === 'stock' && !(aggregate && all) && catalog && (
               <span className="count">
                 {catalog.products.filter((p) => p.stock <= p.minimum).length}
               </span>

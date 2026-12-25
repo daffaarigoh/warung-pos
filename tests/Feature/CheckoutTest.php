@@ -81,3 +81,35 @@ it('rolls back underpayment', function () {
     }
     expect(DB::table('sales')->count())->toBe(0)->and(DB::table('branch_products')->find(1)->stock)->toBe(5);
 });
+
+it('returns the original HTTP receipt after closing and rejects changed payloads', function () {
+    $this->actingAs($this->user);
+    $first = $this->postJson('/api/sales/sync', $this->data)->assertOk()->assertJsonPath('change', 1000);
+    $this->postJson('/api/shifts/close', ['amount' => 19000])->assertOk()->assertJsonPath('difference', 0);
+    $this->postJson('/api/sales/sync', $this->data)->assertExactJson($first->json());
+    $this->postJson('/api/sales/sync', array_replace($this->data, ['paid' => 11000]))->assertConflict();
+    $this->postJson('/api/sales/sync', array_replace($this->data, ['uuid' => (string) Str::uuid()]))->assertConflict();
+    expect(DB::table('sales')->count())->toBe(1);
+});
+
+it('requires an authorized price and a shift belonging to the cashier', function () {
+    $this->actingAs($this->user);
+    $this->postJson('/api/sales', array_replace($this->data, ['shift_id' => 2]))->assertForbidden();
+    $this->data['items'][0]['price_id'] = 2;
+    $this->postJson('/api/sales', $this->data)->assertUnprocessable();
+    $this->getJson('/api/catalog?branch_id=1')->assertJsonMissingPath('products.0.cost');
+    expect(DB::table('sales')->count())->toBe(0);
+});
+
+it('enforces branch scope and records both sides of a transfer or neither', function () {
+    $user = User::forceCreate(['name' => 'Kepala', 'email' => 'manager@example.test', 'role' => 'manager', 'branch_id' => 1, 'password' => 'unused', 'active' => true]);
+    $this->actingAs($user);
+    $data = ['type' => 'transfer', 'branch_id' => 1, 'destination' => 2, 'product_id' => 1, 'qty' => 4, 'note' => 'TR1'];
+    $this->postJson('/api/stock-movements', $data)->assertOk();
+    $this->postJson('/api/stock-movements', $data)->assertUnprocessable();
+    $this->postJson('/api/stock-movements', array_replace($data, ['branch_id' => 2, 'destination' => 1]))->assertForbidden();
+    $moves = DB::table('stock_movements')->where('type', 'transfer')->get();
+    expect($moves)->toHaveCount(2)->and($moves->sum('qty'))->toBe(0)
+        ->and($moves->pluck('reference')->unique())->toHaveCount(1)
+        ->and(DB::table('branch_products')->orderBy('id')->pluck('stock')->all())->toBe([1, 4]);
+});

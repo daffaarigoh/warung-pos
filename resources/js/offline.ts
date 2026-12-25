@@ -7,7 +7,10 @@ export async function prepareOffline() {
     .getEntriesByType('resource')
     .map((r) => r.name)
     .filter((n) => n.startsWith(location.origin + '/build/'))
-  await cache.addAll([...new Set([...assets, '/mark.svg'])])
+  const links = Array.from(
+    document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"],link[rel="stylesheet"]'),
+  ).map((link) => link.href)
+  await cache.addAll([...new Set([...assets, ...links, location.origin + '/mark.svg'])])
   const page = await fetch('/')
   if (page.ok && !page.redirected) await (await caches.open('warung-cashier')).put('/', page)
 }
