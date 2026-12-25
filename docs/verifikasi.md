@@ -28,4 +28,4 @@ Pengujian dilakukan pada 25 Desember 2026 memakai Docker Desktop dengan containe
 
 Impor font awal tidak dikenali Vite. Setelah jalurnya diperbaiki, build berhasil. Tangkapan layar pertama memperlihatkan tab kategori bertumpuk di ponsel. Tombol sekarang membungkus ke baris berikutnya dan tes memeriksa lebar label. Saat build Docker dan browser berjalan bersamaan, satu permintaan laporan melewati batas waktu. Laporan kini memiliki batas tunggu tersendiri. Seluruh tes browser lulus saat dijalankan kembali setelah build selesai.
 
-Pengujian menggunakan simulasi koneksi Chromium. Pemindai USB fisik, ponsel fisik, dan eksekusi GitHub Actions di server GitHub belum diuji. Perintah reproduksi tersedia di [README](../README.id.md).
+Pengujian menggunakan simulasi koneksi Chromium. Pemindai USB fisik dan ponsel fisik belum diuji. Lihat [riwayat GitHub Actions](https://github.com/daffaarigoh/warung-pos/actions/workflows/ci.yml) untuk hasil CI per commit. Perintah reproduksi tersedia di [README](../README.id.md).

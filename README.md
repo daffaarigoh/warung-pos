@@ -1,22 +1,37 @@
 # Warung POS
 
-[Bahasa Indonesia](README.id.md) · [Architecture decisions](docs/keputusan.md) · [Portfolio](docs/portfolio.md)
+[![Verify Warung POS](https://github.com/daffaarigoh/warung-pos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/daffaarigoh/warung-pos/actions/workflows/ci.yml)
 
-When a small shop loses connectivity, a customer may have already paid and taken the goods. Warung POS lets the cashier keep trading, then reconciles receipts with branch inventory when connectivity returns.
+**Offline-first checkout and inventory for Indonesian neighborhood shops.** A cashier can complete a sale during an outage, reload the register, and sync the receipt without deducting stock twice.
 
-Built by Muhammad Daffa Arigoh as a full-stack portfolio project. The interface is in Indonesian. All demo activity and store identities are fictional.
+[Indonesia](README.id.md) · [Quick start](#run-from-a-fresh-checkout) · [Receipt flow](#receipt-lifecycle) · [Test results](docs/verifikasi.md) · [Engineering decisions](docs/keputusan.md) · [Portfolio](docs/portfolio.md)
 
-![Dashboard](docs/images/portfolio.png)
+![Owner dashboard with revenue, gross profit, best sellers and stock alerts](docs/images/portfolio.png)
 
-![Kasir](docs/images/pos-Kasir-1440.png)
+| Workspace | What you can do |
+| --- | --- |
+| Cashier | Open a shift, scan a barcode, take cash or simulated QRIS, and reconcile the drawer. |
+| Branch manager | Record purchases, incoming returns and transfers. Review low stock and inspect the movement ledger. |
+| Owner | Compare branches, review profit, manage staff and queue a CSV export. |
 
-<img src="docs/images/dashboard-Pemilik-375.png" width="30%" alt="Pemilik"> <img src="docs/images/dashboard-Kepala-375.png" width="30%" alt="Kepala cabang"> <img src="docs/images/pos-Kasir-375.png" width="30%" alt="Kasir">
+<details>
+<summary>See checkout and mobile layouts</summary>
+
+![Cashier catalog and cart](docs/images/pos-Kasir-1440.png)
+
+<img src="docs/images/dashboard-Pemilik-375.png" width="30%" alt="Owner dashboard"> <img src="docs/images/dashboard-Kepala-375.png" width="30%" alt="Branch inventory"> <img src="docs/images/pos-Kasir-375.png" width="30%" alt="Cashier register">
+
+</details>
+
+Built by [Muhammad Daffa Arigoh](https://github.com/daffaarigoh). The interface is in Indonesian. All accounts, shops and sales are fictional.
 
 ## Run from a fresh checkout
 
 Install Docker Desktop with Linux containers and Compose v2 or newer. Start Docker and keep port 8080 available. In the repository root, run the following commands. The initial build requires internet access to download images and dependencies. PHP, Composer and Node run inside containers.
 
 ```sh
+git clone https://github.com/daffaarigoh/warung-pos.git
+cd warung-pos
 docker compose up -d
 docker compose ps
 ```
@@ -46,20 +61,25 @@ The initial data includes 60 products and 60 calendar days of receipts. Monetary
 
 ```mermaid
 flowchart TD
- A[Payment confirmed] --> B[Dexie saves UUID and updates local stock]
- B --> C{Connected?}
- C -->|No| D[Keep pending on this device]
- D -->|Reconnect| C
- C -->|Yes| E[Authorize cashier and lock shift]
- E --> F{Identical receipt already stored?}
- F -->|Yes| G[Return original receipt]
- F -->|No| H[Validate price version and lock stock rows]
- H --> I[Commit receipt, item costs and movements together]
- I --> J{Stock below zero?}
- J -->|Yes| K[Flag sale for review]
- J -->|No| L[Acknowledge and clear local entry]
- G --> L
- K --> L
+    A[Confirm payment] --> B[Save receipt UUID and provisional stock in IndexedDB]
+    B --> C{Online?}
+    C -->|No| D[Keep receipt on device]
+    D -->|Reconnect| E[Authorize cashier and lock shift]
+    C -->|Yes| E
+    E --> F{UUID already recorded?}
+    F -->|Identical receipt| G[Return original receipt]
+    F -->|Different contents| H[Reject conflict and keep local copy]
+    F -->|New| I[Lock inventory rows and validate price versions]
+    I --> J{Insufficient stock?}
+    J -->|Yes| K[Flag for physical review]
+    K --> L[Commit sale, costs and stock movements together]
+    J -->|No| L
+    G --> M[Clear local receipt after acknowledgement]
+    L --> M
+    classDef ok fill:#dff5e8,stroke:#16785e,color:#103b31
+    classDef attention fill:#fff1d9,stroke:#b76c13,color:#653300
+    class G,L,M ok
+    class H,K attention
 ```
 
 See [Checkout](app/Checkout.php), [Inventory](app/Inventory.php), [offline storage](resources/js/offline.ts) and [the export job](app/ExportSales.php). The stack uses Laravel 13, PHP 8.5, MySQL 9.7, Redis, Horizon, React 19, TypeScript, Inertia 3 and Tailwind CSS 4. TanStack Table handles sorting, Recharts draws charts, and Lucide supplies icons.

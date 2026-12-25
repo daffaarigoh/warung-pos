@@ -1,22 +1,37 @@
 # Warung POS
 
-[English](README.md) · [Keputusan teknis](docs/keputusan.md) · [Portfolio](docs/portfolio.md)
+[![Verify Warung POS](https://github.com/daffaarigoh/warung-pos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/daffaarigoh/warung-pos/actions/workflows/ci.yml)
 
-Pelanggan sudah membayar dan membawa barang ketika internet warung terputus. Kasir tetap bisa mencatat transaksi, memeriksa antrean di perangkat, dan menyinkronkan penjualan saat jaringan kembali.
+**Aplikasi kasir dan stok untuk warung dengan beberapa cabang.** Kasir bisa menyelesaikan penjualan saat internet putus, memuat ulang halaman, lalu mengirim struk tanpa mengurangi stok dua kali.
 
-Proyek portfolio Full Stack oleh Muhammad Daffa Arigoh. Seluruh identitas toko, pengguna, dan transaksi contoh bersifat fiktif.
+[English](README.md) · [Mulai](#menjalankan-dari-clone-baru) · [Alur penjualan](#alur-penjualan) · [Hasil tes](docs/verifikasi.md) · [Keputusan teknis](docs/keputusan.md) · [Portfolio](docs/portfolio.md)
 
-![Dashboard](docs/images/portfolio.png)
+![Ringkasan omzet, laba kotor, produk terlaris dan peringatan stok](docs/images/portfolio.png)
 
-![Kasir](docs/images/pos-Kasir-1440.png)
+| Peran | Alur kerja |
+| --- | --- |
+| Kasir | Buka shift, pindai barcode, terima tunai atau QRIS simulasi, lalu cocokkan uang di laci. |
+| Kepala cabang | Catat pembelian, retur masuk dan transfer. Periksa stok menipis serta riwayat pergerakan barang. |
+| Pemilik | Bandingkan cabang, lihat laba, kelola anggota tim dan ekspor CSV lewat antrean. |
+
+<details>
+<summary>Lihat layar kasir dan tampilan ponsel</summary>
+
+![Katalog dan keranjang kasir](docs/images/pos-Kasir-1440.png)
 
 <img src="docs/images/dashboard-Pemilik-375.png" width="30%" alt="Pemilik"> <img src="docs/images/dashboard-Kepala-375.png" width="30%" alt="Kepala cabang"> <img src="docs/images/pos-Kasir-375.png" width="30%" alt="Kasir">
+
+</details>
+
+Karya [Muhammad Daffa Arigoh](https://github.com/daffaarigoh). Seluruh akun, toko, dan penjualan contoh bersifat fiktif.
 
 ## Menjalankan dari clone baru
 
 Gunakan Docker Desktop dengan container Linux dan Compose v2 atau lebih baru. Aktifkan Docker dan pastikan port 8080 tersedia. Jalankan dari direktori utama proyek. Build pertama memerlukan internet. PHP, Composer, dan Node berjalan di dalam Docker.
 
 ```sh
+git clone https://github.com/daffaarigoh/warung-pos.git
+cd warung-pos
 docker compose up -d
 docker compose ps
 ```
@@ -46,20 +61,25 @@ Data awal mencakup 60 produk dan 60 hari penjualan. Nominal memakai rupiah bulat
 
 ```mermaid
 flowchart TD
- A[Pembayaran selesai] --> B[Simpan UUID dan kurangi stok lokal di Dexie]
- B --> C{Terhubung?}
- C -->|Belum| D[Tunggu di perangkat]
- D -->|Internet kembali| C
- C -->|Ya| E[Periksa kasir dan kunci shift]
- E --> F{Struk identik sudah ada?}
- F -->|Ya| G[Kembalikan struk lama]
- F -->|Belum| H[Periksa versi harga dan kunci stok]
- H --> I[Simpan transaksi, modal dan pergerakan]
- I --> J{Stok negatif?}
- J -->|Ya| K[Tandai untuk diperiksa]
- J -->|Tidak| L[Konfirmasi dan hapus dari antrean lokal]
- K --> L
- G --> L
+    A[Konfirmasi pembayaran] --> B[Simpan UUID struk dan stok sementara di IndexedDB]
+    B --> C{Terhubung?}
+    C -->|Tidak| D[Simpan struk di perangkat]
+    D -->|Tersambung kembali| E[Periksa hak kasir dan kunci shift]
+    C -->|Ya| E
+    E --> F{UUID sudah tercatat?}
+    F -->|Struk identik| G[Kembalikan struk lama]
+    F -->|Isi berbeda| H[Tolak konflik dan pertahankan salinan lokal]
+    F -->|Baru| I[Kunci baris stok dan periksa versi harga]
+    I --> J{Stok kurang?}
+    J -->|Ya| K[Tandai untuk pemeriksaan fisik]
+    K --> L[Simpan penjualan, modal dan pergerakan stok bersama]
+    J -->|Tidak| L
+    G --> M[Hapus struk lokal setelah konfirmasi server]
+    L --> M
+    classDef ok fill:#dff5e8,stroke:#16785e,color:#103b31
+    classDef attention fill:#fff1d9,stroke:#b76c13,color:#653300
+    class G,L,M ok
+    class H,K attention
 ```
 
 Mulai membaca kode dari [Checkout](app/Checkout.php), [Inventory](app/Inventory.php), [antrean offline](resources/js/offline.ts), dan [ekspor](app/ExportSales.php). Aplikasi memakai Laravel 13, PHP 8.5, MySQL 9.7, Redis, Horizon, React 19, TypeScript, Inertia 3 dan Tailwind CSS 4. TanStack Table menangani pengurutan, Recharts menggambar grafik, dan Lucide menyediakan ikon.
