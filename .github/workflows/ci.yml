@@ -10,12 +10,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build and start with demo data
+      - name: Build and start an empty store
         run: docker compose up -d --build
       - name: PHP lint and Pest on MySQL
         run: docker compose exec -T app sh -ec 'vendor/bin/pint --test && vendor/bin/pest'
       - name: ESLint, Prettier, TypeScript and Vite
         run: docker compose run --rm --no-deps assets sh -ec 'npm run lint && npm run typecheck && npm run build'
+      - name: Open a new store in Chromium
+        run: docker compose run --rm --no-deps browser npm run test:setup
+      - name: Load sample data with a password made for this run
+        run: |
+          echo "SAMPLE_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+      - name: Fill the store
+        run: docker compose exec -T -e SAMPLE_PASSWORD app sh -ec 'php artisan migrate:fresh --force && php artisan db:seed --force'
       - name: Chromium offline and responsive tests
         run: docker compose run --rm --no-deps browser npm test
       - name: Collect failed browser tests

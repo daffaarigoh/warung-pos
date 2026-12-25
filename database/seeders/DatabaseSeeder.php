@@ -2,23 +2,30 @@
 
 namespace Database\Seeders;
 
+use App\Http\Setup;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
+/** For development and tests only: fills an empty store with fictional sales. Does nothing without SAMPLE_PASSWORD. */
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        if (DB::table('users')->exists() || ! app()->environment('local')) {
+        $password = (string) env('SAMPLE_PASSWORD');
+        if ($password === '' || Setup::done()) {
             return;
         }
-        DB::transaction(function () {
+        if (strlen($password) < 10) {
+            throw new \InvalidArgumentException('SAMPLE_PASSWORD needs at least 10 characters.');
+        }
+        DB::transaction(function () use ($password) {
+            DB::table('store')->insert(['id' => 1, 'name' => 'Warung Bu Nara']);
             DB::table('branches')->insert([['name' => 'Melati Raya'], ['name' => 'Kemuning']]);
-            $password = Hash::make(env('DEMO_PASSWORD'));
+            $password = Hash::make($password);
             foreach ([['Nara Pramesti', 'owner', 'pemilik', null], ['Bagas Tirta', 'manager', 'kepala', 1], ['Dini Maharani', 'manager', 'kepala2', 2], ['Ayu Lestari', 'cashier', 'kasir', 1], ['Raka Bayu', 'cashier', 'kasir2', 2]] as [$name,$role,$email,$branch]) {
-                DB::table('users')->insert(['name' => $name, 'role' => $role, 'email' => "$email@warung.test", 'branch_id' => $branch, 'password' => $password]);
+                DB::table('users')->insert(['name' => $name, 'role' => $role, 'email' => "$email@example.com", 'branch_id' => $branch, 'password' => $password]);
             }
             $catalog = [
                 'Minuman' => ['Teh Melati 350 ml' => 4000, 'Air Mineral 600 ml' => 3500, 'Susu Cokelat 250 ml' => 7000, 'Kopi Susu 220 ml' => 6000, 'Sari Jeruk 300 ml' => 5500, 'Teh Lemon 350 ml' => 5000, 'Susu Stroberi 250 ml' => 7500, 'Air Kelapa 330 ml' => 8500, 'Kopi Hitam 200 ml' => 4500, 'Susu Kedelai 250 ml' => 5000],

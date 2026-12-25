@@ -162,6 +162,16 @@ class Store
         return $user;
     }
 
+    public function saveCategory(Request $r)
+    {
+        abort_if($r->user()->cashier(), 403);
+        $d = $r->validate(['name' => 'required|string|max:40']);
+        DB::table('categories')->insertOrIgnore($d);
+
+        // An existing name gives its own id, so saving again after a failed product form still works.
+        return ['id' => DB::table('categories')->where($d)->value('id')];
+    }
+
     public function saveBranch(Request $r)
     {
         abort_unless($r->user()->owner(), 403);

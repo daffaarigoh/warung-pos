@@ -38,7 +38,11 @@ export type Sale = Named & {
   sold_at: string
   needs_review: number
 }
-export type Props = { user: User; branches: Named[] }
+export type Props = {
+  user: User
+  branches: Named[]
+  store: { name: string; qris: string | null }
+}
 export type Shared = Props & {
   branch: number
   catalog: Catalog
@@ -142,14 +146,6 @@ export function Field({ label, children }: { label: string; children: ReactNode 
       {label}
       {children}
     </label>
-  )
-}
-export function Brand() {
-  return (
-    <div className="brand">
-      <img src="/mark.svg" alt="" />
-      Warung<span>POS</span>
-    </div>
   )
 }
 export const initials = (s: string) =>

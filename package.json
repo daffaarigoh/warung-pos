@@ -6,24 +6,31 @@
     "build": "vite build",
     "lint": "eslint resources/js tests/browser && prettier --check resources/js tests/browser",
     "format": "prettier --write resources/js tests/browser resources/css",
-    "test": "playwright test"
+    "test": "playwright test store",
+    "test:setup": "playwright test setup"
   },
   "dependencies": {
-    "@fontsource-variable/plus-jakarta-sans": "^5.2.0",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
+    "@gsap/react": "^2.1.2",
     "@inertiajs/react": "^3.0.0",
     "@tanstack/react-table": "^8.21.0",
     "dexie": "^4.2.0",
+    "gsap": "^3.15.1",
+    "jsqr": "^1.4.0",
     "lucide-react": "latest",
+    "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "recharts": "^3.0.0",
-    "react-is": "^19.2.0"
+    "react-is": "^19.2.0",
+    "recharts": "^3.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "@playwright/test": "1.56.1",
     "@tailwindcss/vite": "^4.1.0",
     "@types/node": "^24.0.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",

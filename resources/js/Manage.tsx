@@ -192,7 +192,8 @@ export function Stock({
     [low, setLow] = useState(overview),
     [edit, setEdit] = useState<Product>(),
     [dialog, setDialog] = useState(''),
-    [kind, setKind] = useState('purchase')
+    [kind, setKind] = useState('purchase'),
+    [fresh, setFresh] = useState(false)
   const products = catalog.products,
     thin = products.filter((p) => p.stock <= p.minimum)
   const list = (low ? thin : products).filter((p) =>
@@ -201,8 +202,13 @@ export function Stock({
   const close = () => {
     setEdit(undefined)
     setDialog('')
+    setFresh(false)
   }
-  async function submit(data: Record<string, string>) {
+  async function submit({ new_category, ...data }: Record<string, string>) {
+    if (new_category)
+      data.category_id = String(
+        (await api<{ id: number }>('/api/categories', { name: new_category })).id,
+      )
     await api('/api/' + dialog, { branch_id: branch, ...data })
     close()
     await refresh()
@@ -314,7 +320,11 @@ export function Stock({
             <Input name="name" label="Nama produk" value={edit?.name} locked={!!edit} />
             <Input name="barcode" label="Barcode / SKU" value={edit?.barcode} locked={!!edit} />
             <Field label="Kategori">
-              <select name="category_id" defaultValue={edit?.category_id}>
+              <select
+                name="category_id"
+                defaultValue={edit?.category_id}
+                onChange={(e) => setFresh(e.target.value === 'new')}
+              >
                 {catalog.categories
                   .filter((c) => !edit || c.id === edit.category_id)
                   .map((c) => (
@@ -322,8 +332,10 @@ export function Stock({
                       {c.name}
                     </option>
                   ))}
+                {!edit && <option value="new">Kategori baru…</option>}
               </select>
             </Field>
+            {fresh && <Input name="new_category" label="Nama kategori baru" />}
             <div className="grid grid-cols-2 gap-3">
               <Input name="price" label="Harga jual" type="number" value={edit?.price} />
               <Input name="cost" label="Modal" type="number" value={edit?.cost} />
@@ -720,7 +732,7 @@ export function Staff({ branches, notify }: Shared) {
               </select>
             </Field>
             <Field label="Cabang">
-              <select name="branch_id" defaultValue={edit?.branch_id || 1}>
+              <select name="branch_id" defaultValue={edit?.branch_id || branches[0].id}>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}

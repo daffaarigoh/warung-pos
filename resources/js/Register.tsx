@@ -6,7 +6,6 @@ import {
   ShoppingBag,
   Banknote,
   QrCode,
-  Check,
   ArrowRight,
   ScanBarcode,
   Trash2,
@@ -24,22 +23,25 @@ import {
 } from './core'
 import { enqueue, reduceStock } from './offline'
 import { Shifts } from './Manage'
+import { Awning, Count, calm, gsap, toss } from './motion'
+import { ReceiptModal, type Slip } from './Receipt'
+import { Qr } from './Settings'
 
 export function Pack({ p }: { p: Product }) {
   const palette = [
-    '#cf7832',
-    '#5385b6',
-    '#a35250',
-    '#765098',
-    '#e9a629',
-    '#419c82',
-    '#e28190',
-    '#588b51',
+    '#e8590c',
+    '#1c74bb',
+    '#d3281c',
+    '#7a3fa0',
+    '#e2a100',
+    '#128a78',
+    '#d9407f',
+    '#3d8f2f',
   ]
   const color = palette[(p.id - 1) % palette.length]
   const bottle = p.category_id === 1 || p.category_id === 5
   return (
-    <div className="pack" style={{ backgroundColor: color + '20' }}>
+    <div className="pack" style={{ backgroundColor: color + '24' }}>
       <svg viewBox="0 0 110 86" aria-hidden="true">
         <ellipse cx="57" cy="76" rx="26" ry="4" fill="#172419" opacity=".12" />
         <g transform={'rotate(' + (p.id % 2 ? 7 : -7) + ' 55 46)'}>
@@ -50,7 +52,7 @@ export function Pack({ p }: { p: Product }) {
                 fill={color}
               />
               <rect x="46" y="7" width="18" height="9" rx="2" fill={color} />
-              <path d="M40 36H70V63H40Z" fill="#fff7de" />
+              <path d="M40 36H70V63H40Z" fill="#ffffff" />
               <path
                 d="M45 30V67"
                 stroke="white"
@@ -63,7 +65,7 @@ export function Pack({ p }: { p: Product }) {
             <>
               <path d="M29 14H81L78 22Q85 47 78 66L81 75H29L32 66Q25 47 32 22Z" fill={color} />
               <path d="M32 19H78M32 70H78" stroke="#fff" opacity=".5" strokeDasharray="2 1" />
-              <path d="M29 38Q52 23 81 37V56Q45 47 29 62Z" fill="#fff7de" />
+              <path d="M29 38Q52 23 81 37V56Q45 47 29 62Z" fill="#ffffff" />
               <path d="M37 23L35 65" stroke="white" opacity=".2" strokeWidth="5" />
             </>
           )}
@@ -97,9 +99,11 @@ export default function Register(
     [pay, setPay] = useState(false),
     [method, setMethod] = useState<'cash' | 'qris'>('cash'),
     [cash, setCash] = useState(''),
-    [receipt, setReceipt] = useState<{ id: string; total: number; change: number }>(),
+    [receipt, setReceipt] = useState<Slip>(),
     [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const bag = useRef<HTMLElement>(null),
+    bar = useRef<HTMLButtonElement>(null)
   const items = catalog.products.filter((p) => cart[p.id] > 0)
   const total = items.reduce((sum, p) => sum + p.price * cart[p.id], 0)
   const count = items.reduce((sum, p) => sum + cart[p.id], 0)
@@ -114,6 +118,19 @@ export default function Register(
       ...old,
       [p.id]: Math.max(0, Math.min(999, p.stock, (old[p.id] || 0) + n)),
     }))
+  /** Adds one and throws the picture into the basket that is on screen. */
+  const pick = (p: Product) => {
+    if (p.stock <= (cart[p.id] || 0)) return
+    const picture = document.querySelector(`[data-product="${p.id}"] .pack`)
+    toss(picture, bag.current?.offsetWidth ? bag.current : bar.current)
+    if (picture && !calm())
+      gsap.fromTo(
+        picture,
+        { scale: 0.86 },
+        { scale: 1, duration: 0.5, ease: 'elastic.out(1,.4)', clearProps: 'scale' },
+      )
+    add(p)
+  }
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
@@ -143,7 +160,15 @@ export default function Register(
       }
       await enqueue(deviceKey, sale)
       local(reduceStock(catalog, sale))
-      setReceipt({ id: sale.uuid.slice(0, 8), total, change: paid - total })
+      setReceipt({
+        id: sale.uuid.slice(0, 8),
+        at: new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }),
+        lines: items.map((p) => ({ name: p.name, qty: cart[p.id], price: p.price })),
+        total,
+        paid,
+        change: paid - total,
+        method,
+      })
       setCart({})
       setPay(false)
       setBasket(false)
@@ -181,7 +206,7 @@ export default function Register(
               if (e.key === 'Enter') {
                 const p = catalog.products.find((p) => p.barcode === search) || list[0]
                 if (p && p.stock > 0) {
-                  add(p)
+                  pick(p)
                   setSearch('')
                 }
               }
@@ -204,8 +229,9 @@ export default function Register(
           {list.map((p) => (
             <button
               key={p.id}
+              data-product={p.id}
               className="product"
-              onClick={() => add(p)}
+              onClick={() => pick(p)}
               disabled={p.stock <= (cart[p.id] || 0)}
             >
               <Pack p={p} />
@@ -221,7 +247,8 @@ export default function Register(
         {!list.length && <Empty>Produk tidak ditemukan</Empty>}
       </section>
       {basket && <button className="veil" aria-label="Kembali" onClick={() => setBasket(false)} />}
-      <article className={'basket ' + (basket ? 'shown' : '')}>
+      <article ref={bag} className={'basket ' + (basket ? 'shown' : '')}>
+        <Awning />
         <div className="row">
           <h2>Keranjang ({count})</h2>
           <button className="icon" aria-label="Kosongkan keranjang" onClick={() => setCart({})}>
@@ -253,7 +280,10 @@ export default function Register(
           {!total && <Empty>Pilih produk atau pindai barcode</Empty>}
         </div>
         <div className="row my-4">
-          Total<h2>{rupiah(total)}</h2>
+          Total
+          <h2>
+            <Count value={total} show={rupiah} />
+          </h2>
         </div>
         <button className="primary w-full" disabled={!total} onClick={() => setPay(true)}>
           Bayar · F9 <ArrowRight />
@@ -262,7 +292,7 @@ export default function Register(
           Kembali ke produk
         </button>
       </article>
-      <button className="mobileCart primary" onClick={() => setBasket(true)}>
+      <button ref={bar} className="mobileCart primary" onClick={() => setBasket(true)}>
         <ShoppingBag />
         {count} item · {rupiah(total)} <ArrowRight />
       </button>
@@ -290,12 +320,18 @@ export default function Register(
               <button
                 className={method === 'qris' ? 'selected grow' : 'grow'}
                 type="button"
+                disabled={!props.store.qris}
                 onClick={() => setMethod('qris')}
               >
                 <QrCode />
-                QRIS simulasi
+                QRIS
               </button>
             </div>
+            {!props.store.qris && (
+              <p className="muted mb-4">
+                QRIS aktif setelah pemilik mengunggah kodenya di halaman Toko.
+              </p>
+            )}
             {method === 'cash' ? (
               <>
                 <Field label="Uang diterima (Rp)">
@@ -323,36 +359,32 @@ export default function Register(
                 </div>
               </>
             ) : (
-              <p className="muted mb-4">Simulasi saja. Tidak ada uang yang dipindahkan.</p>
+              <div className="text-center mb-4">
+                <Qr text={props.store.qris!} />
+                <p className="muted mt-3">
+                  Pembeli memindai kode dan mengetik {rupiah(total)}. Periksa uang masuk di aplikasi
+                  bank sebelum menyelesaikan.
+                </p>
+              </div>
             )}
             <button className="primary w-full" disabled={busy || paid < total}>
-              Selesaikan transaksi
+              {method === 'cash' ? 'Selesaikan transaksi' : 'Uang sudah masuk'}
             </button>
           </form>
         </Modal>
       )}
       {receipt && (
-        <Modal title="Penjualan dicatat" close={() => setReceipt(undefined)}>
-          <div className="bill">
-            <Check className="mx-auto" />
-            <h1>{rupiah(receipt.total)}</h1>
-            <p>
-              Struk #{receipt.id} · {online ? 'Tersimpan di perangkat' : 'Menunggu sinkronisasi'}
-            </p>
-          </div>
-          <div className="row my-5">
-            Kembalian<b>{rupiah(receipt.change)}</b>
-          </div>
-          <button
-            className="primary w-full"
-            onClick={() => {
-              setReceipt(undefined)
-              input.current?.focus()
-            }}
-          >
-            Transaksi baru
-          </button>
-        </Modal>
+        <ReceiptModal
+          slip={receipt}
+          store={props.store.name}
+          branch={props.branches.find((b) => b.id === props.branch)?.name ?? ''}
+          cashier={props.user.name}
+          online={online}
+          close={() => {
+            setReceipt(undefined)
+            input.current?.focus()
+          }}
+        />
       )}
       {pending > 0 && <span className="sr-only">{pending} menunggu</span>}
     </div>

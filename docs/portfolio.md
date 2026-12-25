@@ -4,7 +4,7 @@
 
 **Laravel** · **React** · **MySQL** · **IndexedDB**
 
-![Dashboard pemilik toko, 1600 × 900](images/portfolio.png)
+![Layar kasir, 1600 × 900](images/portfolio.png)
 
 ## Indonesia
 
@@ -25,7 +25,7 @@
 ## Flowchart
 
 1. Open a shift and load the branch catalog.
-2. Accept cash or simulate QRIS.
+2. Accept cash or show the store's QRIS code.
 3. Save a UUID-tagged receipt locally and update the device balance.
 4. Send queued receipts when connected.
 5. Check the shift, deduplicate and lock inventory rows.

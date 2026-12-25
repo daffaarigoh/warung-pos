@@ -6,24 +6,24 @@
 
 [Indonesia](README.id.md) · [Quick start](#run-from-a-fresh-checkout) · [Receipt flow](#receipt-lifecycle) · [Test results](docs/verifikasi.md) · [Engineering decisions](docs/keputusan.md) · [Portfolio](docs/portfolio.md)
 
-![Owner dashboard with revenue, gross profit, best sellers and stock alerts](docs/images/portfolio.png)
+![The register, with products as painted price cards and a cart under an awning](docs/images/portfolio.png)
 
 | Workspace | What you can do |
 | --- | --- |
-| Cashier | Open a shift, scan a barcode, take cash or simulated QRIS, and reconcile the drawer. |
+| Cashier | Open a shift, scan a barcode, take cash or QRIS, print the receipt, and reconcile the drawer. |
 | Branch manager | Record purchases, incoming returns and transfers. Review low stock and inspect the movement ledger. |
 | Owner | Compare branches, review profit, manage staff and queue a CSV export. |
 
 <details>
-<summary>See checkout and mobile layouts</summary>
+<summary>See the dashboard and mobile layouts</summary>
 
-![Cashier catalog and cart](docs/images/pos-Kasir-1440.png)
+![Owner dashboard with revenue, gross profit and best sellers](docs/images/dashboard-Pemilik-1440.png)
 
 <img src="docs/images/dashboard-Pemilik-375.png" width="30%" alt="Owner dashboard"> <img src="docs/images/dashboard-Kepala-375.png" width="30%" alt="Branch inventory"> <img src="docs/images/pos-Kasir-375.png" width="30%" alt="Cashier register">
 
 </details>
 
-Built by [Muhammad Daffa Arigoh](https://github.com/daffaarigoh). The interface is in Indonesian. All accounts, shops and sales are fictional.
+Built by [Muhammad Daffa Arigoh](https://github.com/daffaarigoh). The interface is in Indonesian. The store and sales in the pictures are sample data.
 
 ## Run from a fresh checkout
 
@@ -36,26 +36,21 @@ docker compose up -d
 docker compose ps
 ```
 
-Open [localhost:8080](http://localhost:8080) once the app is healthy. Compose generates an ignored `.env` with a random application key and database password, installs the locked dependencies, builds the UI, migrates MySQL, seeds an empty local store and starts Horizon. The setup and assets containers exit successfully after initialization.
+Open [localhost:8080](http://localhost:8080) once the app is healthy. Compose generates an ignored `.env` with a random application key and database password, installs the locked dependencies, builds the UI, migrates MySQL and starts Horizon. The setup and assets containers exit successfully after initialization.
 
 Use `docker compose logs -f setup assets app horizon` to inspect progress. Run `docker compose down` to stop while retaining data. Keep your generated .env with the database volume. Use `docker compose up -d --build` after changing the Dockerfile.
 
-## Demo accounts
+## Open the store
 
-All five accounts use `WarungDemo26!` locally. The owner covers both branches. The login screen also offers demo shortcuts.
+A new installation is empty. The first page asks for the name of the store, its first branch, and the owner's account. It works only once, so open the store before you share its address. Then, as the owner:
 
-| | Melati Raya | Kemuning |
-|---|---|---|
-| Pemilik | pemilik@warung.test | pemilik@warung.test |
-| Kepala cabang | kepala@warung.test | kepala2@warung.test |
-| Kasir | kasir@warung.test | kasir2@warung.test |
+1. **Produk & stok**: add products, and record the units on the shelf with **Catat stok**. New categories can be added from the product form.
+2. **Tim & cabang**: create accounts for cashiers and branch managers.
+3. **Toko**: upload a picture of the store's own QRIS code. The browser reads the code, and the server checks its checksum. The picture itself is never uploaded.
 
-The initial data includes 60 products and 60 calendar days of receipts. Monetary values are whole Indonesian rupiah. The reporting day uses Asia/Jakarta.
+A cashier signs in, counts the drawer, and chooses **Buka shift**. F2 focuses the search, a USB scanner followed by Enter adds a product, and F9 opens the payment. After a sale, **Cetak** prints the receipt on 58 mm paper.
 
-1. Sign in as Kasir. Enter opening cash and choose **Buka shift**. Wait for the catalog to load. F2 focuses search. Scan a USB barcode followed by Enter or choose a product. F9 opens payment.
-2. Simulate offline mode in Chromium DevTools. Complete two purchases with cash and simulated QRIS. Reload and check the pending counter. Reconnect and leave the register open until the counter clears.
-3. In another browser profile, sign in as Pemilik. Open **Laporan** to check totals, recent receipts, current inventory, best sellers and gross profit. **Ekspor CSV** queues a private download. **Tim & cabang** manages staff and branches.
-4. As Kepala cabang, use **Produk & stok → Catat stok** for purchases, incoming returns, transfers and corrections. **Kartu stok** shows movements. Review exceptions under **Transaksi**.
+Set `SESSION_SECURE_COOKIE=true` and `APP_URL` in `.env` once the store runs behind HTTPS. Amounts are whole rupiah, and the reporting day follows Asia/Jakarta.
 
 ## Receipt lifecycle
 
@@ -82,11 +77,18 @@ flowchart TD
     class H,K attention
 ```
 
-See [Checkout](app/Checkout.php), [Inventory](app/Inventory.php), [offline storage](resources/js/offline.ts) and [the export job](app/ExportSales.php). The stack uses Laravel 13, PHP 8.5, MySQL 9.7, Redis, Horizon, React 19, TypeScript, Inertia 3 and Tailwind CSS 4. TanStack Table handles sorting, Recharts draws charts, and Lucide supplies icons.
+See [Checkout](app/Checkout.php), [Inventory](app/Inventory.php), [offline storage](resources/js/offline.ts) and [the export job](app/ExportSales.php). The stack uses Laravel 13, PHP 8.5, MySQL 9.7, Redis, Horizon, React 19, TypeScript, Inertia 3 and Tailwind CSS 4. TanStack Table handles sorting, Recharts draws charts, GSAP animates the shop, and Lucide supplies icons. FrankenPHP serves the app.
 
 ## Verification
 
-With the services running, execute each line in order.
+The browser tests need sample data. On an empty database, choose a password of your own (at least 10 characters) and start the services. This adds 60 products and 60 days of fictional receipts. Without `SAMPLE_PASSWORD`, nothing is ever added.
+
+```sh
+export SAMPLE_PASSWORD=choose-your-own
+docker compose up -d
+```
+
+Then run each line in order.
 
 ```sh
 docker compose exec -T app vendor/bin/pint --test
@@ -97,12 +99,12 @@ docker compose run --rm --no-deps assets npm run build
 docker compose run --rm --no-deps browser npm test
 ```
 
-Pest 5 rebuilds only `warung_test` on real MySQL. Two independent PHP processes submit receipts against one locked inventory row. Playwright uses Chromium and the live demo database. It adds two sales, opens and closes shifts, downloads an export and updates screenshots. Use a disposable demo checkout. The workflow is in [.github/workflows/ci.yml](.github/workflows/ci.yml).
+Pest 5 rebuilds only `warung_test` on real MySQL. Two independent PHP processes submit receipts against one locked inventory row. Playwright uses Chromium and the running store. It adds two sales, opens and closes shifts, downloads an export and updates screenshots. Use a disposable checkout. `npm run test:setup` covers the first opening and needs an empty database instead. The workflow is in [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Boundaries
 
-- Local demo only. The sample password is public. Do not expose the development server or seed to the internet.
+- The first person to open a new installation becomes its owner.
 - Login, shift changes and administrative work require a connection. Use one dedicated browser profile and one register per shift. Keep browser data until sync completes. A lost device or cleared storage can lose pending sales. Reauthenticate as the same cashier if the session expires.
 - Stock is provisional offline. Negative balances keep the sale and require physical reconciliation. A reused UUID with a different payload is rejected.
 - Returns adjust inventory only. Purchases do not automatically recalculate cost. Use the product editor for price and cost revisions. Transfers require the same SKU at both branches.
-- QRIS is simulated. No payment gateway, tax accounting, marketplace integration or AI is included.
+- The register shows the store's static QRIS code. It is not connected to a bank, so the cashier has to check that the money arrived. No payment gateway, tax accounting or marketplace integration is included.

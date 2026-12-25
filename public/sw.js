@@ -1,4 +1,4 @@
-const version = 'warung-assets-1'
+const version = 'warung-assets-2'
 const shell = 'warung-cashier'
 self.addEventListener('install', (e) => e.waitUntil(self.skipWaiting()))
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))

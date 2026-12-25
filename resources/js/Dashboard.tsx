@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AreaChart,
   Area,
@@ -20,6 +20,7 @@ import {
   CalendarDays,
   TriangleAlert,
 } from 'lucide-react'
+import { calm, Count, useArrival } from './motion'
 import { api, Empty, Loading, rupiah, date, errorText, type Sale, type Shared } from './core'
 type Metrics = { orders: number; revenue: number; profit: number }
 type Report = {
@@ -44,12 +45,15 @@ export default function Dashboard({
   scope,
   go,
   notify,
+  catalog,
 }: Shared & { overview: boolean; scope: number }) {
   const [days, setDays] = useState(14),
     [report, setReport] = useState<Report>(),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false),
     [retry, setRetry] = useState(0)
+  const page = useRef<HTMLDivElement>(null)
+  useArrival(page, [report])
   const filters = 'days=' + days + (scope ? '&branch_id=' + scope : '')
   useEffect(() => {
     let active = true
@@ -94,6 +98,7 @@ export default function Dashboard({
       </div>
     )
   if (!report) return <Loading />
+  if (overview && !catalog.products.length) return <FirstSteps go={go} />
   const low = report.stocks.filter((p) => p.stock <= p.minimum)
   const chart = Array.from({ length: days }, (_, i) => {
     const d = new Date(report.end)
@@ -106,7 +111,7 @@ export default function Dashboard({
     }
   })
   return (
-    <>
+    <div ref={page}>
       <div className="heading">
         <div>
           <h1>{overview ? 'Ringkasan usaha' : 'Laporan penjualan'}</h1>
@@ -139,12 +144,14 @@ export default function Dashboard({
             before = read(report.previous),
             diff = before ? Math.round(((value - before) * 1000) / before) / 10 : 0
           return (
-            <article key={label} className={'metric tone' + i}>
+            <article key={label} data-in className={'metric tone' + i}>
               <div>
                 <Icon />
                 {label}
               </div>
-              <strong>{i === 2 ? value.toLocaleString('id-ID') : rupiah(value)}</strong>
+              <strong>
+                <Count value={value} show={i === 2 ? (n) => n.toLocaleString('id-ID') : rupiah} />
+              </strong>
               <div className="compare">
                 {before ? (
                   <>
@@ -179,8 +186,8 @@ export default function Dashboard({
                 <AreaChart data={chart} margin={{ left: -10, right: 6, top: 10, bottom: 0 }}>
                   <defs>
                     <linearGradient id="fill" x1="0" x2="0" y1="0" y2="1">
-                      <stop offset="0%" stopColor="#19a584" stopOpacity=".26" />
-                      <stop offset="100%" stopColor="#19a584" stopOpacity=".01" />
+                      <stop offset="0%" stopColor="var(--red)" stopOpacity=".3" />
+                      <stop offset="100%" stopColor="var(--red)" stopOpacity="0" />
                     </linearGradient>
                   </defs>
                   <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="4 5" />
@@ -204,25 +211,25 @@ export default function Dashboard({
                   />
                   <Tooltip
                     contentStyle={{
-                      borderRadius: 12,
+                      borderRadius: 6,
                       background: 'var(--panel)',
                       borderColor: 'var(--line)',
                     }}
                     formatter={(v) => rupiah(Number(v))}
                   />
                   <Area
-                    isAnimationActive={false}
+                    isAnimationActive={!calm()}
                     type="monotone"
                     dataKey="Omzet"
-                    stroke="var(--green)"
+                    stroke="var(--red)"
                     strokeWidth={3}
                     fill="url(#fill)"
                   />
                   <Area
-                    isAnimationActive={false}
+                    isAnimationActive={!calm()}
                     type="monotone"
                     dataKey="Laba"
-                    stroke="#ef9b37"
+                    stroke="var(--blue)"
                     strokeWidth={2.5}
                     fill="none"
                   />
@@ -360,6 +367,36 @@ export default function Dashboard({
           </div>
         </article>
       )}
+    </div>
+  )
+}
+/** A new store has nothing to report yet, so this page says what to do first. */
+function FirstSteps({ go }: { go: (tab: string) => void }) {
+  return (
+    <>
+      <div className="heading">
+        <div>
+          <h1>Warungmu sudah buka</h1>
+          <p>Tiga langkah lagi sebelum pembeli pertama.</p>
+        </div>
+      </div>
+      <ol className="steps">
+        {(
+          [
+            ['stock', 'Isi rak', 'Tambah produk, lalu catat stok yang ada.', 'Tambah produk'],
+            ['users', 'Ajak kasir', 'Buat akun untuk kasir dan kepala cabang.', 'Buat akun'],
+            ['store', 'Pasang QRIS', 'Unggah kode QRIS toko. Boleh nanti.', 'Atur toko'],
+          ] as const
+        ).map(([tab, title, text, label]) => (
+          <li key={tab}>
+            <h2>{title}</h2>
+            <p>{text}</p>
+            <button className="primary" onClick={() => go(tab)}>
+              {label} <ArrowRight />
+            </button>
+          </li>
+        ))}
+      </ol>
     </>
   )
 }

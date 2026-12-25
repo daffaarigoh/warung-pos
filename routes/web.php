@@ -2,6 +2,7 @@
 
 use App\Http\ActiveUser;
 use App\Http\Reports;
+use App\Http\Setup;
 use App\Http\Store;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -14,7 +15,11 @@ use Inertia\Inertia;
 Gate::define('monitor-queue', fn (User $user) => $user->active && $user->owner());
 
 Route::get('/login', function () {
-    return Auth::check() ? redirect('/') : Inertia::render('Login', ['demo' => app()->environment('local') ? env('DEMO_PASSWORD') : null]);
+    if (! Setup::done()) {
+        return redirect('/mulai');
+    }
+
+    return Auth::check() ? redirect('/') : Inertia::render('Login', ['store' => DB::table('store')->value('name')]);
 })->name('login');
 Route::post('/login', function (Request $r) {
     $credentials = $r->validate(['email' => 'required|email|max:160', 'password' => 'required|string|max:128']);
@@ -23,7 +28,9 @@ Route::post('/login', function (Request $r) {
 
     return ['ok' => true];
 })->middleware('throttle:8,1');
-Route::middleware('auth')->group(function () {
+Route::get('/mulai', [Setup::class, 'page']);
+Route::post('/mulai', [Setup::class, 'create'])->middleware('throttle:8,1');
+Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/logout', function (Request $r) {
         Auth::logout();
         $r->session()->invalidate();
@@ -35,7 +42,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', function (Request $r) {
             $u = $r->user();
 
-            return Inertia::render('Store', ['user' => $u->only('id', 'name', 'role', 'branch_id'), 'branches' => DB::table('branches')->when($u->cashier(), fn ($q) => $q->where('id', $u->branch_id))->get()]);
+            return Inertia::render('Store', ['user' => $u->only('id', 'name', 'role', 'branch_id'), 'store' => DB::table('store')->first(['name', 'qris']), 'branches' => DB::table('branches')->when($u->cashier(), fn ($q) => $q->where('id', $u->branch_id))->get()]);
         });
         Route::prefix('api')->group(function () {
             Route::get('catalog', [Store::class, 'catalog']);
@@ -52,6 +59,9 @@ Route::middleware('auth')->group(function () {
             Route::get('exports/{id}', [Reports::class, 'download'])->whereNumber('id');
             Route::get('users', [Store::class, 'users']);
             Route::post('users', [Store::class, 'saveUser']);
+            Route::post('categories', [Store::class, 'saveCategory']);
+            Route::post('store', [Setup::class, 'save']);
+            Route::post('password', [Setup::class, 'password'])->middleware('throttle:8,1');
             Route::post('branches', [Store::class, 'saveBranch']);
             Route::post('sales/{id}/review', [Store::class, 'review'])->whereNumber('id');
         });

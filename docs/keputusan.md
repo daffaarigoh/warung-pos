@@ -39,3 +39,15 @@ Versi lama memakan ruang dan masih bisa digunakan saat perangkat tertinggal pemb
 Permintaan pemilik membuat catatan ekspor. Redis menampung pekerjaan dan Horizon menjalankannya. Hasil CSV disimpan di penyimpanan privat dan hanya pemilik yang meminta dapat mengunduhnya. Halaman memeriksa status sampai berkas siap.
 
 Redis dan worker perlu dipantau. Data ekspor mengikuti keadaan saat pekerjaan berjalan sehingga transaksi yang baru tersinkron bisa ikut tercatat.
+
+## 8. Pemilik pertama dibuat di browser
+
+Instalasi baru tidak memiliki akun bawaan. Halaman pembuka membuat satu baris di tabel store dengan ID tetap, bersama cabang dan akun pemilik, dalam satu transaksi. Permintaan kedua ditolak oleh kunci utama tabel. Akun bawaan dengan sandi yang tertulis di dokumentasi mudah lupa diganti.
+
+Konsekuensinya, orang pertama yang membuka alamat itu menjadi pemilik. Buka warungnya sebelum alamatnya dibagikan.
+
+## 9. QRIS statis milik toko
+
+Pemilik mengunggah gambar QRIS dari banknya. Browser membaca teks kodenya, server memeriksa format dan CRC-16, lalu kasir menggambar ulang kode itu tanpa internet. Kasir memastikan uang masuk di aplikasi bank sebelum menekan **Uang sudah masuk**.
+
+Aplikasi tidak tahu apakah pembayaran benar-benar terjadi. Pemeriksaan otomatis membutuhkan kerja sama dengan penyedia pembayaran dan koneksi internet, sehingga tidak bisa dipakai saat offline.
