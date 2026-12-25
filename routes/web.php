@@ -53,7 +53,7 @@ Route::middleware('auth')->group(function () {
             Route::get('users', [Store::class, 'users']);
             Route::post('users', [Store::class, 'saveUser']);
             Route::post('branches', [Store::class, 'saveBranch']);
-            Route::post('sales/{id}/review',[Store::class, 'review'])->whereNumber('id');
+            Route::post('sales/{id}/review', [Store::class, 'review'])->whereNumber('id');
         });
     });
 });

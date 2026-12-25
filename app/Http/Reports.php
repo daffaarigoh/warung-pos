@@ -61,6 +61,6 @@ class Reports
             return ['status' => $row->status];
         }
 
-        return Storage::disk('local')->download("sales-$id.csv","penjualan-$id.csv");
+        return Storage::disk('local')->download("sales-$id.csv", "penjualan-$id.csv");
     }
 }

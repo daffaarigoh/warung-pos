@@ -1,0 +1,27 @@
+name: Verify Warung POS
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start with demo data
+        run: docker compose up -d --build
+      - name: PHP lint and Pest on MySQL
+        run: docker compose exec -T app sh -ec 'vendor/bin/pint --test && vendor/bin/pest'
+      - name: ESLint, Prettier, TypeScript and Vite
+        run: docker compose run --rm --no-deps assets sh -ec 'npm run lint && npm run typecheck && npm run build'
+      - name: Chromium offline and responsive tests
+        run: docker compose run --rm --no-deps browser npm test
+      - name: Collect failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure
+          path: test-results
+      - name: Stop services
+        if: always()
+        run: docker compose down

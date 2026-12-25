@@ -164,7 +164,7 @@ class Store
 
     public function saveBranch(Request $r)
     {
-        abort_unless($r->user()->owner(),403);
+        abort_unless($r->user()->owner(), 403);
         $d = $r->validate(['name' => 'required|string|max:70|unique:branches,name']);
 
         return ['id' => DB::table('branches')->insertGetId($d)];
